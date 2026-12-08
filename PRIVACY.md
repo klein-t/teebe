@@ -51,9 +51,10 @@ transmitted anywhere.
   worktree, and to show the task it was given and what it is asking you. While
   teebe is open, it also reads the lines Codex adds to its logs, to notice when
   a turn ends. The task and the question appear only in teebe's window and
-  menu bar. They are kept in memory only: it is not written to disk, indexed, put in
-  notifications, or sent anywhere. You can hide it in Settings, under
-  Integrations; teebe still reads the logs to show each agent's state.
+  menu bar. They are kept in memory only: they are not written to disk,
+  indexed, put in notifications, or sent anywhere. You can hide them in
+  Settings, under Integrations; teebe still reads the logs to show each
+  agent's state.
 - **Running processes.** To show activity from other tools, teebe checks which
   processes are running inside your worktrees. When you choose an agent in the
   menu bar list, it also looks up that session's process and its cmux terminal
