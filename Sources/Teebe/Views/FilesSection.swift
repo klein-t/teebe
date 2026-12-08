@@ -41,8 +41,8 @@ struct FilesSection: View {
                         Toggle("Show ignored", isOn: $worktree.showIgnored)
                         Divider()
                         Text("Applies to this project")
-                        Button("Use Global Defaults") { app.preferences.reset() }
-                            .disabled(!app.preferences.hasOverrides)
+                        Button("Use Global Defaults") { app.preferences.reset(.files) }
+                            .disabled(!app.preferences.hasOverrides(.files))
                     } label: {
                         Image(systemName: "ellipsis").font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(Palette.secondaryText).hoverChip()

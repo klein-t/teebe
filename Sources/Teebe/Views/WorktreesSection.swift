@@ -90,8 +90,8 @@ struct WorktreesSection: View {
                             Button("Worktree Folder…") { app.chooseWorktreeParentDefault(forProject: true) }
                             Divider()
                             Text("Applies to this project")
-                            Button("Use Global Defaults") { app.preferences.reset() }
-                                .disabled(!app.preferences.hasOverrides)
+                            Button("Use Global Defaults") { app.preferences.reset(.worktrees) }
+                                .disabled(!app.preferences.hasOverrides(.worktrees))
                             Divider()
                             Button("Agent Settings…") {
                                 app.settingsTab = .integrations
