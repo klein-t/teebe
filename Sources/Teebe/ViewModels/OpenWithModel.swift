@@ -69,17 +69,24 @@ final class OpenWithModel {
                 try environment.opener.open(file, withApplicationAt: URL(fileURLWithPath: defaultApp))
                 return true
             }
-            return try chooseAndOpen(file)
-        case .ask: return try chooseAndOpen(file)
+            return try chooseAndOpen(file, forProject: hasProjectOverride(for: file))
+        case .ask: return try chooseAndOpen(file, forProject: hasProjectOverride(for: file))
         }
     }
 
-    /// Open With…: always ask, then remember the choice for the type.
+    /// Open With…: always ask, then remember the choice for the type in the
+    /// current project.
     @discardableResult
     func chooseAndOpen(_ file: URL) throws -> Bool {
+        try chooseAndOpen(file, forProject: true)
+    }
+
+    /// Ask for `file`'s app and open with it. The choice is remembered for the
+    /// current project when `forProject`, otherwise for every project.
+    private func chooseAndOpen(_ file: URL, forProject: Bool) throws -> Bool {
         let key = FileTypeKey.key(forFileName: file.lastPathComponent)
         guard let app = environment.chooseApp(file, key, rememberedApp(for: file)) else { return false }
-        if let repositoryPath {
+        if forProject, let repositoryPath {
             projectApps[repositoryPath, default: [:]][key] = app.path
             onChange()
         } else { remember(app, forType: key) }
