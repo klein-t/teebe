@@ -38,7 +38,8 @@ in **git worktrees**. In short:
    warnings. For UI changes, verify the packaged app as well as native tests.
 5. Open the PR into `dev`, linking its issue. Required checks are Build & Test
    (macOS), SwiftLint, and PR Title. CodeQL runs on pushes to `dev` and
-   `main` and weekly; it is not a required merge gate. Verify checks on the final head before merging.
+   `main` and weekly; it is not a required merge gate. Verify checks on the
+   final head before merging.
 6. Squash new independent feature PRs, using the curated PR title as the commit
    subject. Existing dependent stacks may use merge commits deliberately.
    `dev` to `main` releases require a regular merge commit, never squash.
