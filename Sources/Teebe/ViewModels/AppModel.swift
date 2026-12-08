@@ -582,7 +582,8 @@ final class AppModel {
 
     /// Create the worktree the sheet describes. On success the repository is
     /// re-read and the new worktree selected; on failure the message goes back to
-    /// the form so the sheet can stay open.
+    /// the form so the sheet can stay open, or to the main window's error line if
+    /// the sheet was cancelled meanwhile.
     func createWorktree(_ form: NewWorktreeModel) async {
         let repo = form.repo
         let path = form.location
@@ -594,7 +595,9 @@ final class AppModel {
                 in: repo, at: path, branch: form.trimmedBranch,
                 createBranch: form.isCreatingBranch, startPoint: form.resolvedStartPoint)
         } catch {
-            form.errorMessage = "Couldn't create worktree: \(WorktreeModel.describe(error))"
+            let message = "Couldn't create worktree: \(WorktreeModel.describe(error))"
+            // A cancelled sheet is no longer on screen: report in the main window instead.
+            if newWorktree === form { form.errorMessage = message } else { setError(message) }
             return
         }
         // Close only this form's sheet: it may have been cancelled and another opened.
