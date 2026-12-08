@@ -108,6 +108,41 @@ struct ProjectPreferencesTests {
         #expect(prefs.projects["/a"] == nil)
     }
 
+    @Test func comparisonAndFolderEachReturnToTheGlobalDefaultAlone() {
+        let prefs = preferencesWithEveryOverride()
+        prefs.defaults.comparisonRef = "refs/heads/dev"
+        prefs.defaults.worktreeParent = "/global"
+        #expect(prefs.overrides(\.comparisonRef))
+        #expect(prefs.overrides(\.worktreeParent))
+
+        prefs.useDefault(\.comparisonRef)
+        #expect(prefs.effective.comparisonRef == "refs/heads/dev")
+        #expect(!prefs.overrides(\.comparisonRef))
+        #expect(prefs.projects["/a"] == ProjectPreferences(
+            groupByStatus: true, fetchAutomatically: false, worktreeSort: "recent",
+            fileSort: "recent", showIgnored: true, worktreeParent: "/work"))
+
+        prefs.useDefault(\.worktreeParent)
+        #expect(prefs.effective.worktreeParent == "/global")
+        #expect(!prefs.overrides(\.worktreeParent))
+        #expect(prefs.projects["/a"] == ProjectPreferences(
+            groupByStatus: true, fetchAutomatically: false, worktreeSort: "recent",
+            fileSort: "recent", showIgnored: true))
+        #expect(prefs.hasOverrides(.files))
+        #expect(prefs.hasOverrides(.worktrees))
+    }
+
+    @Test func explicitNoComparisonCountsAsAnOverride() {
+        var state = AppState()
+        state.projectPreferences = ["/a": ProjectPreferences(comparisonRef: "")]
+        let prefs = PreferencesModel(state: state)
+        prefs.repositoryPath = "/a"
+        #expect(prefs.overrides(\.comparisonRef))
+        #expect(!prefs.overrides(\.worktreeParent))
+        prefs.useDefault(\.comparisonRef)
+        #expect(prefs.projects["/a"] == nil)
+    }
+
     @Test func openingUsesSystemThenGlobalTypeThenProjectOverride() throws {
         let opener = FakeFileOpener()
         let env = makeTestEnvironment(opener: opener, chooseApp: { _, _, _ in URL(fileURLWithPath: "/Project.app") })
