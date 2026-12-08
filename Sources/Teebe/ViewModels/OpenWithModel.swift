@@ -12,7 +12,10 @@ final class OpenWithModel {
     struct Entry: Identifiable, Equatable {
         let typeKey: String
         let appURL: URL
-        var id: String { typeKey }
+        /// The project the choice belongs to, or nil for a choice for every project.
+        var projectPath: String?
+        var id: String { projectPath.map { $0 + "\n" + typeKey } ?? typeKey }
+        var projectName: String? { projectPath.map { URL(fileURLWithPath: $0).lastPathComponent } }
         var typeName: String { FileTypeKey.displayName(forKey: typeKey) }
         var appName: String { appURL.deletingPathExtension().lastPathComponent }
     }
@@ -44,6 +47,24 @@ final class OpenWithModel {
             .sorted { $0.typeName.localizedStandardCompare($1.typeName) == .orderedAscending }
     }
 
+    /// Choices remembered for a single project, by project name and then type.
+    var projectEntries: [Entry] {
+        var result: [Entry] = []
+        for (project, types) in projectApps {
+            for (key, path) in types {
+                result.append(Entry(typeKey: key, appURL: URL(fileURLWithPath: path), projectPath: project))
+            }
+        }
+        return result.sorted(by: Self.projectOrder)
+    }
+
+    private static func projectOrder(_ lhs: Entry, _ rhs: Entry) -> Bool {
+        let byProject = (lhs.projectName ?? "").localizedStandardCompare(rhs.projectName ?? "")
+        if byProject != .orderedSame { return byProject == .orderedAscending }
+        if lhs.projectPath != rhs.projectPath { return (lhs.projectPath ?? "") < (rhs.projectPath ?? "") }
+        return lhs.typeName.localizedStandardCompare(rhs.typeName) == .orderedAscending
+    }
+
     /// The remembered app for `file`'s type, if it is still installed.
     func rememberedApp(for file: URL) -> URL? {
         let key = FileTypeKey.key(forFileName: file.lastPathComponent)
@@ -69,17 +90,24 @@ final class OpenWithModel {
                 try environment.opener.open(file, withApplicationAt: URL(fileURLWithPath: defaultApp))
                 return true
             }
-            return try chooseAndOpen(file)
-        case .ask: return try chooseAndOpen(file)
+            return try chooseAndOpen(file, forProject: hasProjectOverride(for: file))
+        case .ask: return try chooseAndOpen(file, forProject: hasProjectOverride(for: file))
         }
     }
 
-    /// Open With…: always ask, then remember the choice for the type.
+    /// Open With…: always ask, then remember the choice for the type in the
+    /// current project.
     @discardableResult
     func chooseAndOpen(_ file: URL) throws -> Bool {
+        try chooseAndOpen(file, forProject: true)
+    }
+
+    /// Ask for `file`'s app and open with it. The choice is remembered for the
+    /// current project when `forProject`, otherwise for every project.
+    private func chooseAndOpen(_ file: URL, forProject: Bool) throws -> Bool {
         let key = FileTypeKey.key(forFileName: file.lastPathComponent)
         guard let app = environment.chooseApp(file, key, rememberedApp(for: file)) else { return false }
-        if let repositoryPath {
+        if forProject, let repositoryPath {
             projectApps[repositoryPath, default: [:]][key] = app.path
             onChange()
         } else { remember(app, forType: key) }
@@ -121,6 +149,13 @@ final class OpenWithModel {
 
     func forget(type key: String) {
         apps[key] = nil
+        onChange()
+    }
+
+    /// Settings' Forget on a project row: drop only that project's choice for the type.
+    func forget(type key: String, inProject path: String) {
+        projectApps[path]?[key] = nil
+        if projectApps[path]?.isEmpty == true { projectApps[path] = nil }
         onChange()
     }
 

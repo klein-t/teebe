@@ -4,6 +4,33 @@ All notable changes to teebe are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/), and this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.1] - 2026-12-08
+
+### Added
+- **Back to the global default, one setting at a time.** A project with its own
+  comparison branch or worktree folder can return to the global one. The
+  comparison branch dialog has Use Global Default, and the Worktrees menu has
+  Use Global Worktree Folder.
+- **Per-project app choices in Settings.** Settings, under Files, also lists
+  the apps chosen for a single project, marked with the project's name. You
+  can forget each one there.
+
+### Changed
+- Changing a project setting such as the file sort or Show ignored no longer
+  reruns the merge check. It reruns when the comparison branch changes.
+
+### Fixed
+- **Use Global Defaults resets only its own menu.** In the Files and Worktrees
+  menus it used to clear every setting of the project. Each one now resets the
+  settings of its menu and keeps the comparison branch and the worktree folder.
+- **The app you pick for a new file type is remembered everywhere.** With "Ask
+  for each new type", the choice was saved only for the current project, so
+  other projects asked again and Settings did not show it. It is now saved for
+  all projects.
+- **A failed worktree creation is reported after Cancel.** If you cancel New
+  Worktree while it is still creating and the creation then fails, the error
+  shows in the main window instead of being lost.
+
 ## [0.9.0] - 2026-11-24
 
 ### Added

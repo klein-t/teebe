@@ -88,10 +88,12 @@ struct WorktreesSection: View {
                             Toggle(WorktreePreferences.fetchTitle, isOn: $app.fetchAutomatically)
                             Button("Comparison Branch…") { choosingComparison = true }
                             Button("Worktree Folder…") { app.chooseWorktreeParentDefault(forProject: true) }
+                            Button("Use Global Worktree Folder") { app.preferences.useDefault(\.worktreeParent) }
+                                .disabled(!app.preferences.overrides(\.worktreeParent))
                             Divider()
                             Text("Applies to this project")
-                            Button("Use Global Defaults") { app.preferences.reset() }
-                                .disabled(!app.preferences.hasOverrides)
+                            Button("Use Global Defaults") { app.preferences.reset(.worktrees) }
+                                .disabled(!app.preferences.hasOverrides(.worktrees))
                             Divider()
                             Button("Agent Settings…") {
                                 app.settingsTab = .integrations
@@ -150,8 +152,11 @@ struct WorktreesSection: View {
             let targets = app.mergeStatus.snapshot?.targets
             let saved = selector.selectedRepo.flatMap { app.extraMergeTarget(for: $0.path) } ?? ""
             ComparisonBranchSheet(branches: targets?.branches ?? [],
-                saved: targets?.extraBranch(saved)?.ref ?? saved) { ref in
+                saved: targets?.extraBranch(saved)?.ref ?? saved,
+                canUseDefault: app.preferences.overrides(\.comparisonRef)) { ref in
                 if let repo = selector.selectedRepo { app.setExtraMergeTarget(ref.isEmpty ? nil : ref, for: repo.path) }
+            } onUseDefault: {
+                app.preferences.useDefault(\.comparisonRef)
             }
         }
         .task(id: mergeRefreshKey) {

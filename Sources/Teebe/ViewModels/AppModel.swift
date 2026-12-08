@@ -39,8 +39,11 @@ final class AppModel {
         get { preferences.effective.fetchAutomatically ?? true }
         set { preferences.set(\.fetchAutomatically, newValue) }
     }
-    /// Bumped when a repository's extra merge target changes, so the scan reruns.
+    /// Bumped when the selected repository's extra merge target changes, so the
+    /// scan reruns. Other preferences cannot change the scan's result.
     private(set) var mergeTargetRevision = 0
+    /// The selected repository's extra merge target as of the last bump or selection.
+    @ObservationIgnored private var selectedMergeTarget: String?
     /// "Also delete the branch" in the removal confirmation; the last choice sticks.
     var deleteBranchOnRemove: Bool { didSet { persist() } }
     var floatOnTop: Bool { didSet { persist() } }
@@ -175,13 +178,19 @@ final class AppModel {
         self.preferences.onChange = { [weak self] in
             guard let self else { return }
             self.applyFilePreferences()
-            self.mergeTargetRevision += 1
+            let target = self.currentMergeTarget()
+            if target != self.selectedMergeTarget {
+                self.selectedMergeTarget = target
+                self.mergeTargetRevision += 1
+            }
             self.persist()
         }
         self.selector.onRepositoryChange = { [weak self] in
             guard let self else { return }
             self.preferences.repositoryPath = self.selector.selectedRepo?.path
             self.openWith.repositoryPath = self.selector.selectedRepo?.path
+            // A new selection already reruns the scan, with this target.
+            self.selectedMergeTarget = self.currentMergeTarget()
             self.applyFilePreferences()
         }
         self.applyFilePreferences()
@@ -573,7 +582,8 @@ final class AppModel {
 
     /// Create the worktree the sheet describes. On success the repository is
     /// re-read and the new worktree selected; on failure the message goes back to
-    /// the form so the sheet can stay open.
+    /// the form so the sheet can stay open, or to the main window's error line if
+    /// the sheet was cancelled meanwhile.
     func createWorktree(_ form: NewWorktreeModel) async {
         let repo = form.repo
         let path = form.location
@@ -585,7 +595,9 @@ final class AppModel {
                 in: repo, at: path, branch: form.trimmedBranch,
                 createBranch: form.isCreatingBranch, startPoint: form.resolvedStartPoint)
         } catch {
-            form.errorMessage = "Couldn't create worktree: \(WorktreeModel.describe(error))"
+            let message = "Couldn't create worktree: \(WorktreeModel.describe(error))"
+            // A cancelled sheet is no longer on screen: report in the main window instead.
+            if newWorktree === form { form.errorMessage = message } else { setError(message) }
             return
         }
         // Close only this form's sheet: it may have been cancelled and another opened.
@@ -626,6 +638,10 @@ final class AppModel {
     func extraMergeTarget(for repoPath: String) -> String? {
         let ref = preferences.effective(for: repoPath).comparisonRef
         return ref?.isEmpty == false ? ref : nil
+    }
+
+    private func currentMergeTarget() -> String? {
+        selector.selectedRepo.flatMap { extraMergeTarget(for: $0.path) }
     }
 
     /// Set or clear (nil) the extra merge target; the merge check reruns.

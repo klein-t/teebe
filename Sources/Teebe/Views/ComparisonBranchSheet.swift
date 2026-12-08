@@ -7,7 +7,10 @@ import TeebeCore
 struct ComparisonBranchSheet: View {
     let branches: [CleanupBranch]
     let saved: String
+    /// The project picks its own branch, so it can go back to the global default.
+    let canUseDefault: Bool
     let onChoose: (String) -> Void
+    let onUseDefault: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
     @State private var selection: String?
@@ -31,6 +34,11 @@ struct ComparisonBranchSheet: View {
             searchField
             branchList
             HStack(spacing: 10) {
+                Button("Use Global Default") {
+                    onUseDefault()
+                    dismiss()
+                }
+                .disabled(!canUseDefault)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Choose") { choose(selection) }

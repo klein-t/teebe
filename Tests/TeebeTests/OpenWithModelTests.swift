@@ -93,6 +93,91 @@ struct OpenWithModelTests {
         #expect(app.openWith.apps == [".swift": zed.path])
     }
 
+    @Test("the first-open choice inside a project is remembered for every project and listed in Settings")
+    func firstOpenInProjectIsGlobal() throws {
+        let chooser = ChooserScript([xcode, zed])
+        let opener = FakeFileOpener()
+        let model = OpenWithModel(environment: makeTestEnvironment(opener: opener, chooseApp: chooser.choose,
+                                                                   appExists: { _ in true }),
+                                  apps: [:], policy: .ask)
+        model.repositoryPath = "/a"
+        try model.open(URL(fileURLWithPath: "/a/readme.md"))
+        #expect(model.apps == [".md": xcode.path])
+        #expect(model.projectApps.isEmpty)
+        #expect(model.entries.map(\.typeKey) == [".md"])
+
+        model.repositoryPath = "/b"
+        try model.open(URL(fileURLWithPath: "/b/notes.md"))
+        #expect(chooser.requests.count == 1)
+        #expect(opener.apps == [xcode, xcode])
+
+        model.forget(type: ".md")
+        try model.open(URL(fileURLWithPath: "/b/notes.md"))
+        #expect(chooser.requests.count == 2)
+        #expect(model.apps == [".md": zed.path])
+    }
+
+    @Test("a project override whose app is gone is replaced for that project only")
+    func missingProjectOverrideStaysPerProject() throws {
+        let chooser = ChooserScript([zed])
+        let model = OpenWithModel(environment: makeTestEnvironment(chooseApp: chooser.choose,
+                                                                   appExists: { $0 != xcode }),
+                                  apps: [:], projectApps: ["/a": [".md": xcode.path]], policy: .ask)
+        model.repositoryPath = "/a"
+        try model.open(URL(fileURLWithPath: "/a/readme.md"))
+        #expect(model.projectApps == ["/a": [".md": zed.path]])
+        #expect(model.apps.isEmpty)
+    }
+
+    @Test("Settings lists per-project choices labelled with their project")
+    func listsProjectChoices() {
+        let model = OpenWithModel(environment: makeTestEnvironment(), apps: [".md": xcode.path],
+                                  projectApps: ["/p/beta": [".swift": zed.path, ".md": zed.path],
+                                                "/p/alpha": [".md": xcode.path], "/p/empty": [:]])
+        let listed = model.projectEntries.map { "\($0.projectName ?? "") \($0.typeName) \($0.appName)" }
+        #expect(listed == ["alpha .md Xcode", "beta .md Zed", "beta .swift Zed"])
+        #expect(Set(model.projectEntries.map(\.id)).count == 3)
+        #expect(model.entries.map(\.typeKey) == [".md"])
+    }
+
+    @Test("forgetting a per-project choice leaves other projects and global choices intact")
+    func forgetProjectChoice() throws {
+        let chooser = ChooserScript([])
+        let opener = FakeFileOpener()
+        let model = OpenWithModel(environment: makeTestEnvironment(opener: opener, chooseApp: chooser.choose,
+                                                                   appExists: { _ in true }),
+                                  apps: [".md": xcode.path],
+                                  projectApps: ["/a": [".md": zed.path, ".swift": zed.path], "/b": [".md": zed.path]])
+        var saves = 0
+        model.onChange = { saves += 1 }
+        model.forget(type: ".md", inProject: "/a")
+        #expect(saves == 1)
+        #expect(model.projectApps == ["/a": [".swift": zed.path], "/b": [".md": zed.path]])
+        #expect(model.apps == [".md": xcode.path])
+
+        model.repositoryPath = "/a"
+        try model.open(URL(fileURLWithPath: "/a/readme.md"))
+        #expect(opener.apps == [xcode])
+        #expect(chooser.requests.isEmpty)
+
+        model.forget(type: ".swift", inProject: "/a")
+        #expect(model.projectApps == ["/b": [".md": zed.path]])
+    }
+
+    @Test("removing a project drops its choices from the Settings list")
+    func removedProjectChoicesDoNotLinger() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tb-openwith-\(UUID().uuidString)").appendingPathComponent("state.json")
+        let store = AppStateStore(url: url)
+        var state = AppState(repositories: [PersistedRepository(path: "/a"), PersistedRepository(path: "/b")])
+        state.openWithAppsByRepo = ["/a": [".md": zed.path], "/b": [".swift": zed.path]]
+        try store.save(state)
+        let app = AppModel(environment: makeTestEnvironment(store: store))
+        app.removeRepository(Repository(path: "/a"))
+        #expect(app.openWith.projectEntries.map(\.projectPath) == ["/b"])
+        #expect(AppStateStore(url: url).load().openWithAppsByRepo == ["/b": [".swift": zed.path]])
+    }
+
     @Test("Settings: change, forget one type, forget all")
     func settingsActions() {
         let chooser = ChooserScript([xcode, zed, zed])
