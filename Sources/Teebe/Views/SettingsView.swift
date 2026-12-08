@@ -158,6 +158,22 @@ struct SettingsView: View {
                         .accessibilityLabel("Use default app for \(entry.typeName)")
                     }
                 }
+                ForEach(app.openWith.projectEntries) { entry in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(entry.typeName).font(.system(size: 12, design: .monospaced))
+                            Text("Only in \(entry.projectName ?? "")").font(Typography.secondary)
+                                .foregroundStyle(.secondary).lineLimit(1).help(entry.projectPath ?? "")
+                        }
+                        Spacer()
+                        Text(entry.appName).lineLimit(1)
+                        Button {
+                            app.openWith.forget(type: entry.typeKey, inProject: entry.projectPath ?? "")
+                        } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(IconButtonStyle(size: CGSize(width: 24, height: 24)))
+                        .accessibilityLabel("Forget the app for \(entry.typeName) in \(entry.projectName ?? "")")
+                    }
+                }
                 HStack {
                     TextField("File type, e.g. .md", text: $newType)
                     Button("Add…") { app.openWith.addType(newType); newType = "" }
