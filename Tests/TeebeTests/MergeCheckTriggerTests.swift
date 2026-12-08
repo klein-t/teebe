@@ -80,4 +80,22 @@ struct MergeCheckTriggerTests {
         app.setExtraMergeTarget("refs/heads/dev", for: "/b")
         #expect(app.mergeTargetRevision == revision + 1)
     }
+
+    @Test("returning the comparison branch to the global default reruns the check only if the branch changes")
+    func comparisonDefaultRechecksOnlyOnChange() async {
+        let app = AppModel(environment: makeTestEnvironment())
+        await app.selector.selectRepo(Repository(path: "/a"))
+        app.preferences.defaults.comparisonRef = "refs/heads/release"
+        app.setExtraMergeTarget("refs/heads/dev", for: "/a")
+        let revision = app.mergeTargetRevision
+
+        app.preferences.useDefault(\.comparisonRef)
+        #expect(app.mergeTargetRevision == revision + 1)
+
+        // An override naming the global branch already checks against it.
+        app.setExtraMergeTarget("refs/heads/release", for: "/a")
+        app.preferences.useDefault(\.comparisonRef)
+        #expect(app.mergeTargetRevision == revision + 1)
+        #expect(!app.preferences.overrides(\.comparisonRef))
+    }
 }

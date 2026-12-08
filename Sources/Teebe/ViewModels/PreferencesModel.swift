@@ -85,6 +85,20 @@ final class PreferencesModel {
         return project
     }
 
+    /// Whether the selected project sets `key` itself instead of inheriting it.
+    func overrides<Value>(_ key: KeyPath<ProjectPreferences, Value?>) -> Bool {
+        guard let project = repositoryPath.flatMap({ projects[$0] }) else { return false }
+        return project[keyPath: key] != nil
+    }
+
+    /// Make the selected project inherit `key` from the global defaults again.
+    func useDefault<Value>(_ key: WritableKeyPath<ProjectPreferences, Value?>) {
+        guard let path = repositoryPath, var project = projects[path], project[keyPath: key] != nil else { return }
+        project[keyPath: key] = nil
+        projects[path] = project == ProjectPreferences() ? nil : project
+        onChange()
+    }
+
     func remove(_ path: String) {
         projects[path] = nil
         onChange()
