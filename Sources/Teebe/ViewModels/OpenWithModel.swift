@@ -12,7 +12,10 @@ final class OpenWithModel {
     struct Entry: Identifiable, Equatable {
         let typeKey: String
         let appURL: URL
-        var id: String { typeKey }
+        /// The project the choice belongs to, or nil for a choice for every project.
+        var projectPath: String?
+        var id: String { projectPath.map { $0 + "\n" + typeKey } ?? typeKey }
+        var projectName: String? { projectPath.map { URL(fileURLWithPath: $0).lastPathComponent } }
         var typeName: String { FileTypeKey.displayName(forKey: typeKey) }
         var appName: String { appURL.deletingPathExtension().lastPathComponent }
     }
@@ -42,6 +45,24 @@ final class OpenWithModel {
     var entries: [Entry] {
         apps.map { Entry(typeKey: $0.key, appURL: URL(fileURLWithPath: $0.value)) }
             .sorted { $0.typeName.localizedStandardCompare($1.typeName) == .orderedAscending }
+    }
+
+    /// Choices remembered for a single project, by project name and then type.
+    var projectEntries: [Entry] {
+        var result: [Entry] = []
+        for (project, types) in projectApps {
+            for (key, path) in types {
+                result.append(Entry(typeKey: key, appURL: URL(fileURLWithPath: path), projectPath: project))
+            }
+        }
+        return result.sorted(by: Self.projectOrder)
+    }
+
+    private static func projectOrder(_ lhs: Entry, _ rhs: Entry) -> Bool {
+        let byProject = (lhs.projectName ?? "").localizedStandardCompare(rhs.projectName ?? "")
+        if byProject != .orderedSame { return byProject == .orderedAscending }
+        if lhs.projectPath != rhs.projectPath { return (lhs.projectPath ?? "") < (rhs.projectPath ?? "") }
+        return lhs.typeName.localizedStandardCompare(rhs.typeName) == .orderedAscending
     }
 
     /// The remembered app for `file`'s type, if it is still installed.
@@ -128,6 +149,13 @@ final class OpenWithModel {
 
     func forget(type key: String) {
         apps[key] = nil
+        onChange()
+    }
+
+    /// Settings' Forget on a project row: drop only that project's choice for the type.
+    func forget(type key: String, inProject path: String) {
+        projectApps[path]?[key] = nil
+        if projectApps[path]?.isEmpty == true { projectApps[path] = nil }
         onChange()
     }
 
