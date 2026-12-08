@@ -252,6 +252,48 @@ struct NewWorktreeFlowTests {
         #expect(second.branch == "feat/typed")
     }
 
+    @Test("a cancelled creation that then fails reports the error in the main window")
+    func cancelledCreationReportsItsFailure() async throws {
+        let git = FakeGitClient()
+        git.worktreesResult = [Worktree(path: "/repo", branch: "main", isPrimary: true)]
+        git.branchesResult = [Branch(name: "main", isCurrent: true)]
+        git.addWorktreeError = .commandFailed(command: ["git", "worktree", "add"], exitCode: 128,
+                                              stderr: "fatal: invalid reference")
+        let gate = Gate()
+        git.addWorktreeGate = { await gate.wait() }
+        let app = AppModel(environment: makeTestEnvironment(git: git))
+        await app.selector.selectRepo(Repository(path: "/repo"))
+        app.presentNewWorktree()
+        let form = try #require(app.newWorktree)
+        form.branch = "feat/new"
+        let creation = Task { await app.createWorktree(form) }
+        for _ in 0..<500 where !form.isCreating { try await Task.sleep(for: .milliseconds(2)) }
+        app.newWorktree = nil
+        await gate.open()
+        await creation.value
+
+        #expect(app.errorMessage == "Couldn't create worktree: fatal: invalid reference")
+    }
+
+    @Test("a failed creation with the sheet still open reports the error in the sheet only")
+    func openSheetCreationFailureStaysInTheSheet() async throws {
+        let git = FakeGitClient()
+        git.worktreesResult = [Worktree(path: "/repo", branch: "main", isPrimary: true)]
+        git.branchesResult = [Branch(name: "main", isCurrent: true)]
+        git.addWorktreeError = .commandFailed(command: ["git", "worktree", "add"], exitCode: 128,
+                                              stderr: "fatal: invalid reference")
+        let app = AppModel(environment: makeTestEnvironment(git: git))
+        await app.selector.selectRepo(Repository(path: "/repo"))
+        app.presentNewWorktree()
+        let form = try #require(app.newWorktree)
+        form.branch = "feat/new"
+        await app.createWorktree(form)
+
+        #expect(app.newWorktree === form)
+        #expect(form.errorMessage == "Couldn't create worktree: fatal: invalid reference")
+        #expect(app.errorMessage == nil)
+    }
+
     @Test("checking out an existing branch creates no branch and no start point")
     func checksOutExistingBranch() async throws {
         let git = FakeGitClient()
