@@ -6,7 +6,7 @@ and that's it. No accounts, no personal data, no tracking of what you do inside
 the app.
 
 The canonical, always-current version of this notice lives at
-**https://teebe.io/privacy.html**.
+**https://teebe.io/privacy/**.
 
 ## What we collect
 
@@ -48,10 +48,12 @@ transmitted anywhere.
 - **Claude Code and Codex session logs** (`~/.claude/projects`,
   `~/.claude/sessions`, `~/.codex/sessions`). teebe reads the start and the end
   of recent session logs to tell whether an agent is working or waiting in a
-  worktree, and to show the task it was given and what it is asking you. That
-  text appears only in teebe's window and menu bar. It is kept in memory while
-  it is shown: it is not saved, indexed, put in notifications, or sent
-  anywhere. You can hide it in Settings, under Integrations.
+  worktree, and to show the task it was given and what it is asking you. While
+  teebe is open, it also reads the lines Codex adds to its logs, to notice when
+  a turn ends. The task and the question appear only in teebe's window and
+  menu bar. They are kept in memory only: it is not written to disk, indexed, put in
+  notifications, or sent anywhere. You can hide it in Settings, under
+  Integrations; teebe still reads the logs to show each agent's state.
 - **Running processes.** To show activity from other tools, teebe checks which
   processes are running inside your worktrees. When you choose an agent in the
   menu bar list, it also looks up that session's process and its cmux terminal
@@ -60,8 +62,11 @@ transmitted anywhere.
 ## Updates
 
 teebe checks for new versions via [Sparkle](https://sparkle-project.org/), which
-fetches an update feed from teebe.io. These are ordinary web requests subject to
-standard server logs; they are not used to profile you.
+fetches an update feed from teebe.io. We use those requests to estimate how
+many installs are active: each check is counted by day, country, and app
+version, in aggregate. No IP address and no device or user identifier is
+stored, and nothing extra is sent by the app beyond the feed request Sparkle
+already makes.
 
 ## If this ever changes
 
