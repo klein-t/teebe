@@ -93,6 +93,42 @@ struct OpenWithModelTests {
         #expect(app.openWith.apps == [".swift": zed.path])
     }
 
+    @Test("the first-open choice inside a project is remembered for every project and listed in Settings")
+    func firstOpenInProjectIsGlobal() throws {
+        let chooser = ChooserScript([xcode, zed])
+        let opener = FakeFileOpener()
+        let model = OpenWithModel(environment: makeTestEnvironment(opener: opener, chooseApp: chooser.choose,
+                                                                   appExists: { _ in true }),
+                                  apps: [:], policy: .ask)
+        model.repositoryPath = "/a"
+        try model.open(URL(fileURLWithPath: "/a/readme.md"))
+        #expect(model.apps == [".md": xcode.path])
+        #expect(model.projectApps.isEmpty)
+        #expect(model.entries.map(\.typeKey) == [".md"])
+
+        model.repositoryPath = "/b"
+        try model.open(URL(fileURLWithPath: "/b/notes.md"))
+        #expect(chooser.requests.count == 1)
+        #expect(opener.apps == [xcode, xcode])
+
+        model.forget(type: ".md")
+        try model.open(URL(fileURLWithPath: "/b/notes.md"))
+        #expect(chooser.requests.count == 2)
+        #expect(model.apps == [".md": zed.path])
+    }
+
+    @Test("a project override whose app is gone is replaced for that project only")
+    func missingProjectOverrideStaysPerProject() throws {
+        let chooser = ChooserScript([zed])
+        let model = OpenWithModel(environment: makeTestEnvironment(chooseApp: chooser.choose,
+                                                                   appExists: { $0 != xcode }),
+                                  apps: [:], projectApps: ["/a": [".md": xcode.path]], policy: .ask)
+        model.repositoryPath = "/a"
+        try model.open(URL(fileURLWithPath: "/a/readme.md"))
+        #expect(model.projectApps == ["/a": [".md": zed.path]])
+        #expect(model.apps.isEmpty)
+    }
+
     @Test("Settings: change, forget one type, forget all")
     func settingsActions() {
         let chooser = ChooserScript([xcode, zed, zed])
